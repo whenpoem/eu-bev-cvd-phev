@@ -40,9 +40,9 @@ python 02c_clean_hmrc.py
 python run_all.py
 ```
 
-各脚本的内容：`03` 构造分析面板（含剔除单车金额低于 3000 欧元的记录）；`04` 描述统计和图 1 至图 3；`05` 主回归；`06` 事件研究；`07` 稳健性检验；`08` 规模测算与分解；`10` 非欧洲未征税市场的扩展分析；`09` 生成结果汇总。
+各脚本的内容：`03` 构造分析面板（含剔除单车金额低于 3000 欧元的记录）；`04` 描述统计和图 1 至图 3；`05` 主回归；`06` 事件研究；`07` 稳健性检验；`08` 规模测算与分解；`10` 非欧洲未征税市场的扩展分析；`09` 生成结果汇总。时间序列回归的标准误统一由 `analysis_utils.py` 中的 `ts_reg` 计算，默认采用 AR(1) 标准误（残差一阶自相关系数经小样本修正、负值取零），参数 `se="ols"` 或 `se="nw"` 可改为普通标准误或 Newey-West 标准误，原因见报告第 4.3 节。
 
-Stata 复现在 `code/stata/` 目录下运行 `replicate_main.do`（Stata 18，需要 `reghdfe` 和 `esttab`），它不调用任何 Python 结果，从 `data/clean/` 的长表独立构造变量，重算报告表 3 和表 4。两套代码的点估计完全一致。运行日志含本机 Stata 的许可信息，没有放进仓库，运行 do 文件后会在 `output/stata/` 下重新生成。
+Stata 复现在 `code/stata/` 目录下运行 `replicate_main.do`（Stata 18，需要 `reghdfe` 和 `esttab`），它不调用任何 Python 结果，从 `data/clean/` 的长表独立构造变量，重算报告表 3 和表 4 的点估计，标准误以 Python 结果为准。两套代码的点估计完全一致。运行日志含本机 Stata 的许可信息，没有放进仓库，运行 do 文件后会在 `output/stata/` 下重新生成。
 
 报告在 `report/` 目录下用 xelatex 编译两遍（第二遍更新目录和交叉引用），图从 `output/figures/` 读取。`preamble.tex` 直接调用 `C:/Windows/Fonts/` 下的宋体、黑体、楷体和 Consolas，因此需要在 Windows 上用 TeX Live 编译：
 

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""稳健性：针对主表 (2) M3(a)、(3) M2、(4) M4 三列的 D1 和 D2 系数逐项重估；PPML（对数三重差分）放附录。"""
+"""稳健性：针对主表 (2) M3(a)、(3) M2、(4) M4 三列的 D1 和 D2 系数逐项重估；PPML（对数三重差分）放附录。
+标准误默认为保守版 AR(1)；(g)(h) 两行系数与基准相同，分别换成普通标准误和 6 阶 Newey-West；(k) 行把 D1 拆成 D1a、D1b。"""
 import sys
 import warnings
 from pathlib import Path
@@ -9,14 +10,14 @@ import pandas as pd
 from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from analysis_utils import (CONTROLS, MAIN_START, MONTHS, TABLES, bundle, derive, fmt, load_panels, phase_of, ppml_ddd,  # noqa: E402
+from analysis_utils import (CONTROLS, MAIN_START, MONTHS, TABLES, bundle, derive, fmt, load_panels, phase_of, phase_X, ppml_ddd,  # noqa: E402
                             stars, ts_reg)
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
 SERIES = [("m3_ds", "(2) M3(a)"), ("m2_ds", "(3) M2"), ("m4_ddd", "(4) M4")]
 TERMS = ["D1", "D2"]
-BASE = dict(method="main", measure="q", start=MAIN_START, end="2026-09", drop_P=False, maxlags=6, placebo=False, controls=tuple(CONTROLS))
+BASE = dict(method="main", measure="q", start=MAIN_START, end="2026-09", drop_P=False, se="ar1", maxlags=6, placebo=False, controls=tuple(CONTROLS))
 
 
 def compute(po, pdst, **kw):
@@ -33,14 +34,15 @@ def compute(po, pdst, **kw):
         y = d.loc[idx, key]
         if cfg["placebo"]:
             X = pd.DataFrame({"const": 1.0, "Post": [1.0 if m >= "2022-07" else 0.0 for m in y.index]}, index=y.index)
-            res, _i = ts_reg(y, maxlags=cfg["maxlags"], X=X, start=cfg["start"])
+            res, _i = ts_reg(y, maxlags=cfg["maxlags"], X=X, start=cfg["start"], se=cfg["se"])
             terms = [("D1", "Post"), ("D2", "Post")]
         else:
-            res, _i = ts_reg(y, "split", cfg["maxlags"], start=cfg["start"])
+            res, _i = ts_reg(y, "split", cfg["maxlags"], start=cfg["start"], se=cfg["se"])
             terms = [(t, t) for t in TERMS]
         for t, nm in terms:
             i = res._names.index(nm)
-            out[(key, t)] = {"coef": float(res.params[i]), "se": float(res.bse[i]), "p": float(res.pvalues[i]), "n": int(res.nobs)}
+            out[(key, t)] = {"coef": float(res.params[i]), "se": float(res.bse[i]), "p": float(res.pvalues[i]), "n": int(res.nobs),
+                         "rho_hat": res.rho_hat, "rho_tilde": res.rho_tilde}
     return out
 
 
@@ -53,14 +55,15 @@ def main():
              ("(d) 剔除门槛改为 5000 欧元", dict(method="t5000")),
              ("(e) 进口金额代替辆数计算占比", dict(measure="v")),
              ("(f) 剔除临时税期（2024-07 至 2024-10）", dict(drop_P=True)),
-             ("(g) Newey-West maxlags = 12", dict(maxlags=12)),
-             ("(h) 安慰剂时点：2021-01 至 2023-09，2022-07 起为“处理”", dict(placebo=True, start="2021-01"))]
+             ("(g) 普通标准误", dict(se="ols")),
+             ("(h) Newey-West 6 阶", dict(se="nw", maxlags=6)),
+             ("(i) 安慰剂时点：2021-01 至 2023-09，2022-07 起为“处理”", dict(placebo=True, start="2021-01"))]
     rows = []
     for name, kw in tests:
         r = compute(po, pdst, **kw)
         for (k, t), v in r.items():
             rows.append({"检验": name, "序列": k, "阶段": t, **v})
-    # (i) 留一法：只保留最大值和最小值（仅 M3(a)；M2、M4 不使用合并对照）
+    # (j) 留一法：只保留最大值和最小值（仅 M3(a)；M2、M4 不使用合并对照）
     loo = {}
     for k in CONTROLS:
         kept = tuple(c for c in CONTROLS if c != k)
@@ -69,8 +72,30 @@ def main():
         vals = {k: loo[k][("m3_ds", t)] for k in CONTROLS}
         kmin = min(vals, key=lambda z: vals[z]["coef"])
         kmax = max(vals, key=lambda z: vals[z]["coef"])
-        rows.append({"检验": "(i) 留一法：最小值", "序列": "m3_ds", "阶段": t, **vals[kmin], "剔除": kmin})
-        rows.append({"检验": "(i) 留一法：最大值", "序列": "m3_ds", "阶段": t, **vals[kmax], "剔除": kmax})
+        rows.append({"检验": "(j) 留一法：最小值", "序列": "m3_ds", "阶段": t, **vals[kmin], "剔除": kmin})
+        rows.append({"检验": "(j) 留一法：最大值", "序列": "m3_ds", "阶段": t, **vals[kmax], "剔除": kmax})
+    # (k) 终裁后第一阶段拆分：D1a = 2024-11 至 2025-03，D1b = 2025-04 至 2025-06（其余阶段不变）
+    split_rows = []
+    d = derive(bundle(po, pdst, "main", "q"))
+    for key, _ in SERIES:
+        y = d[key].loc[[m for m in MONTHS if m >= MAIN_START]].dropna()
+        X = phase_X(list(y.index), "split")
+        X["D1a"] = X["D1"] * np.array([1.0 if m <= "2025-03" else 0.0 for m in y.index])
+        X["D1b"] = X["D1"] - X["D1a"]
+        X = X.drop(columns="D1")
+        res, _i = ts_reg(y, X=X)
+        for nm in ["D1a", "D1b", "D2"]:
+            i = res._names.index(nm)
+            split_rows.append({"序列": key, "阶段": nm, "coef": float(res.params[i]), "se": float(res.bse[i]), "p": float(res.pvalues[i]),
+                               "n": int(res.nobs), "rho_hat": res.rho_hat, "rho_tilde": res.rho_tilde})
+    sp = pd.DataFrame(split_rows)
+    sp.to_csv(TABLES / "robustness_d1_split.csv", index=False, encoding="utf-8-sig")
+    KNAME = "(k) 终裁后第一阶段拆分（D1 列为 D1a，D2 列为 D1b）"
+    for key, _ in SERIES:
+        for src, dst in (("D1a", "D1"), ("D1b", "D2")):
+            r_ = sp[(sp["序列"] == key) & (sp["阶段"] == src)].iloc[0]
+            rows.append({"检验": KNAME, "序列": key, "阶段": dst, "coef": r_["coef"], "se": r_["se"], "p": r_["p"], "n": r_["n"],
+                         "rho_hat": r_["rho_hat"], "rho_tilde": r_["rho_tilde"]})
     df = pd.DataFrame(rows)
     df.to_csv(TABLES / "robustness_long.csv", index=False, encoding="utf-8-sig")
 
@@ -125,7 +150,8 @@ def main():
     (TABLES / "robustness_ppml_appendix.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
     pd.set_option("display.width", 250)
     print(pd.DataFrame(wide).filter(regex="^检验|^m.*_D.$").round(3).to_string(index=False))
-    print(df[df["检验"].str.startswith("(i)")][["检验", "阶段", "coef", "剔除"]])
+    print(df[df["检验"].str.startswith("(j)")][["检验", "阶段", "coef", "剔除"]])
+    print(sp.round(4).to_string(index=False))
     print(pp)
 
 

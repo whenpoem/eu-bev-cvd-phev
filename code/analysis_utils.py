@@ -151,8 +151,96 @@ def derive(b):
 # ----------------------------------------------------------------------------------------------
 
 
-def ts_reg(y, spec="split", maxlags=6, mask=None, X=None, start=MAIN_START):
-    """对阶段虚拟变量做 OLS + Newey-West。y 是以月份为索引的 Series。返回 (结果对象, 样本索引)。"""
+class TSResult:
+    """时间序列回归结果：系数为 OLS，协方差矩阵可以是保守版 AR(1)、普通 OLS 或 Newey-West。
+    接口与 statsmodels 结果对象的常用部分一致：params、bse、pvalues、tvalues、conf_int()、df_resid、nobs、rsquared、cov_params()。
+    检验与置信区间一律使用 t(df_resid)。"""
+
+    def __init__(self, params, cov, df_resid, nobs, rsquared, names, scale, resid, se_type, rho_hat, rho_tilde):
+        self.params = np.asarray(params, dtype=float)
+        self._cov = np.asarray(cov, dtype=float)
+        self.df_resid = int(df_resid)
+        self.nobs = float(nobs)
+        self.rsquared = float(rsquared)
+        self._names = list(names)
+        self.scale = float(scale)
+        self.resid = np.asarray(resid, dtype=float)
+        self.se_type = se_type
+        self.rho_hat = float(rho_hat)
+        self.rho_tilde = float(rho_tilde)
+
+    def cov_params(self):
+        return self._cov
+
+    @property
+    def bse(self):
+        return np.sqrt(np.diag(self._cov))
+
+    @property
+    def tvalues(self):
+        return self.params / self.bse
+
+    @property
+    def pvalues(self):
+        return 2 * stats.t.sf(np.abs(self.tvalues), self.df_resid)
+
+    def conf_int(self, alpha=0.05):
+        c = stats.t.ppf(1 - alpha / 2, self.df_resid)
+        return np.column_stack([self.params - c * self.bse, self.params + c * self.bse])
+
+    def wald_F(self, test_names):
+        """H0：test_names 中的系数同时为 0。Wald 统计量除以约束个数 q，按 F(q, df_resid) 计算 p 值。"""
+        idx = [self._names.index(n) for n in test_names]
+        b = self.params[idx]
+        V = self._cov[np.ix_(idx, idx)]
+        wald = float(b @ np.linalg.solve(V, b))
+        q = len(idx)
+        F = wald / q
+        return {"wald": wald, "q": q, "F": F, "df2": self.df_resid, "p": float(stats.f.sf(F, q, self.df_resid))}
+
+
+def ar1_cov(X, e, XtXi):
+    """保守版 AR(1) 协方差：rho_hat = sum(e_t e_{t-1}) / sum(e_t^2)（与模拟验证所用的估计式相同），
+    小样本修正 rho_tilde = rho_hat + (1+3 rho_hat)/T，取 max(rho_tilde, 0)，截断在 0.95。
+    Omega_ts = s2 * rho_tilde^|t-s|，s2 = e'e/(T-k)，协方差 = (X'X)^-1 X' Omega X (X'X)^-1。
+    rho_tilde = 0 时等于普通 OLS 协方差。返回 (V, rho_hat, rho_tilde)。"""
+    T, k = X.shape
+    rho_hat = float(e[1:] @ e[:-1] / (e @ e))
+    rho_t = rho_hat + (1 + 3 * rho_hat) / T
+    rho_t = float(np.clip(max(rho_t, 0.0), -0.95, 0.95))
+    s2 = float(e @ e) / (T - k)
+    idx = np.arange(T)
+    Om = s2 * rho_t ** np.abs(idx[:, None] - idx[None, :])
+    V = XtXi @ (X.T @ Om @ X) @ XtXi
+    return V, rho_hat, rho_t
+
+
+def fit_ts(y, X, names, se="ar1", maxlags=6):
+    """y（数组）对 X（数组，含常数）做 OLS，协方差按 se 选择：ar1（默认）、ols、nw（Newey-West，滞后阶数 maxlags，含小样本修正）。"""
+    y = np.asarray(y, dtype=float)
+    X = np.asarray(X, dtype=float)
+    T, k = X.shape
+    XtXi = np.linalg.inv(X.T @ X)
+    beta = XtXi @ X.T @ y
+    e = y - X @ beta
+    rho_hat = float(e[1:] @ e[:-1] / (e @ e))
+    rho_t = float(np.clip(max(rho_hat + (1 + 3 * rho_hat) / T, 0.0), -0.95, 0.95))
+    s2 = float(e @ e) / (T - k)
+    if se == "ar1":
+        V, rho_hat, rho_t = ar1_cov(X, e, XtXi)
+    elif se == "ols":
+        V = XtXi * s2
+    elif se == "nw":
+        V = sm.OLS(y, X).fit(cov_type="HAC", cov_kwds={"maxlags": maxlags, "use_correction": True}, use_t=True).cov_params()
+    else:
+        raise ValueError(se)
+    tss = float(((y - y.mean()) ** 2).sum()) if "const" in names else float((y ** 2).sum())
+    return TSResult(beta, V, T - k, T, 1 - float(e @ e) / tss, names, s2, e, se, rho_hat, rho_t)
+
+
+def ts_reg(y, spec="split", maxlags=6, mask=None, X=None, start=MAIN_START, se="ar1"):
+    """对阶段虚拟变量做 OLS，标准误默认为保守版 AR(1)（se="ar1"）；se="ols" 为普通标准误，se="nw" 为 Newey-West（阶数 maxlags）。
+    y 是以月份为索引的 Series。返回 (结果对象, 样本索引)。"""
     y = pd.Series(y).copy()
     if mask is not None:
         y = y[mask]
@@ -162,8 +250,7 @@ def ts_reg(y, spec="split", maxlags=6, mask=None, X=None, start=MAIN_START):
     else:
         X = X.loc[y.index]
     X = X.loc[:, X.abs().sum() > 0]  # 样本中不出现的阶段（如截至 2026-05 时没有 D2 的某些情形）
-    res = sm.OLS(y.values, X.values).fit(cov_type="HAC", cov_kwds={"maxlags": maxlags, "use_correction": True}, use_t=True)  # 小样本修正（与 Stata newey 一致），t 分布
-    res._names = list(X.columns)
+    res = fit_ts(y.values, X.values, list(X.columns), se=se, maxlags=maxlags)
     return res, y.index
 
 
@@ -176,7 +263,8 @@ def tidy(res, model, spec, outcome, extra=None, df_t=None):
         t = coef / se if se > 0 else np.nan
         p = float(res.pvalues[i]) if df_t is None else float(2 * (1 - stats.t.cdf(abs(t), df_t)))
         r = {"模型": model, "设定": spec, "结果变量": outcome, "阶段": nm, "系数": coef, "标准误": se, "t": t, "p": p,
-             "样本量": int(res.nobs), "R2": float(res.rsquared) if hasattr(res, "rsquared") else np.nan}
+             "样本量": int(res.nobs), "R2": float(res.rsquared) if hasattr(res, "rsquared") else np.nan,
+             "rho_hat": getattr(res, "rho_hat", np.nan), "rho_tilde": getattr(res, "rho_tilde", np.nan)}
         if extra:
             r.update(extra)
         rows.append(r)
@@ -300,13 +388,10 @@ def ppml_ddd(unit_w, treated, spec, other_pt="PHEV", cluster_by="unit", start=MA
 
 
 def wald_pre(res, names, pre_names):
-    """对事件研究的政策前季度系数做联合 Wald 检验（chi2）。返回 (统计量, 自由度, p)。"""
-    idx = [names.index(n) for n in pre_names]
-    R = np.zeros((len(idx), len(names)))
-    for r, i in enumerate(idx):
-        R[r, i] = 1.0
-    w = res.wald_test(R, scalar=True, use_f=False)
-    return float(w.statistic), len(idx), float(w.pvalue)
+    """对事件研究的政策前季度系数做联合检验：Wald 统计量除以约束个数，按 F(q, df_resid) 计算 p 值。
+    返回字典 {wald, q, F, df2, p}；协方差矩阵取自 res（保守版 AR(1) 或普通标准误）。"""
+    assert list(names) == list(res._names)
+    return res.wald_F(pre_names)
 
 
 # ----------------------------------------------------------------------------------------------

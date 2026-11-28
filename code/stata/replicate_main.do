@@ -1,4 +1,6 @@
 * 独立复现：欧盟纯电关税——插混占比主表
+* 说明：Stata 只用来独立复现点估计（OLS 系数、样本量、R2）。报告中的标准误为保守版 AR(1) 标准误，由 Python（code/analysis_utils.py）计算；
+* 本文件中 regress 的括号内标准误为普通标准误，不是报告采用的标准误。
 * 运行方式：在 code/stata 目录下执行；本文件先回到项目根目录
 clear all
 set more off
@@ -119,11 +121,11 @@ save "output/stata/series_stata.dta", replace
 *---------------------------------------------------------------
 eststo clear
 forvalues i=1/4 {
-    newey y`i' A P D1 D2, lag(6)
+    regress y`i' A P D1 D2
     eststo m`i'
 }
 forvalues i=1/4 {
-    newey y`i' A P D, lag(6)
+    regress y`i' A P D
     eststo d`i'
 }
 esttab m1 m2 m3 m4 d1 d2 d3 d4 using "output/stata/main_share_stata.csv", replace ///

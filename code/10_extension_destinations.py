@@ -7,7 +7,10 @@
       以及主分析的面板（欧盟 Comext 主方法、英国 HMRC）。
 缺失月份处理：某国某月 BEV 与 PHEV 都没有有效记录，视为该月未申报（不补 0），该月占比缺失；只缺其中一类时该类补 0。
 有效记录指数量单位为“辆”（qty_unit=5）且数量大于 0；单位缺失（qty_unit=-1）或数量为 0 的行视为数量缺失。
-合并对照在某国未申报的月份，把该国从当月合并中剔除（组成随月份略有变化）。"""
+合并对照在某国未申报的月份，把该国从当月合并中剔除（组成随月份略有变化）。
+非欧洲对照市场的入选标准共三条：2024 年月均 BEV+PHEV 不少于 300 辆；45 个月中至少 40 个月有申报；
+中国插混确实进入该市场，即中国自报年度出口数据（与年度表同一来源）中 2024 年插混占比不低于 1%。
+标准误：时间序列回归默认为保守版 AR(1)（见 analysis_utils.ts_reg）。"""
 import sys
 from pathlib import Path
 
@@ -31,11 +34,13 @@ ANNUAL = [("欧盟（27 国合计）", "EU"), ("英国", "GBR"), ("瑞士", "CHE
 NOTE = {"EU": "反补贴税（仅纯电），2024-07 临时、2024-10-30 终裁", "GBR": "未征税；2025-07 起购车补贴事实上排除中国产纯电",
         "MEX": "政策影响：2026 年起对中国车加税", "BRA": "政策影响：按动力类型分档征税", "TUR": "政策影响：按动力类型分档征税"}
 NAME_CN = {"CHE": "瑞士", "AUS": "澳大利亚", "NZL": "新西兰", "ISR": "以色列", "PHL": "菲律宾", "MYS": "马来西亚", "CHL": "智利", "ZAF": "南非",
-           "SAU": "沙特", "GBR": "英国"}
+           "SAU": "沙特", "GBR": "英国", "JPN": "日本"}
 CANDIDATES_EUR = ["CHE"]
-CANDIDATES_NE = ["AUS", "NZL", "ISR", "PHL", "MYS", "CHL", "ZAF", "SAU"]
-POLICY_EXCLUDED = ["MEX", "BRA", "TUR", "CAN", "USA", "RUS", "THA", "IDN", "IND", "JPN", "KOR", "NOR"]
+CANDIDATES_NE = ["AUS", "NZL", "ISR", "PHL", "MYS", "CHL", "ZAF", "SAU", "JPN"]
+POLICY_EXCLUDED = ["MEX", "BRA", "TUR", "CAN", "USA", "RUS", "THA", "IDN", "IND", "KOR", "NOR"]
 MIN_MEAN24, MIN_OBS = 300, 40  # 2024 年月均 BEV+PHEV；2023-01 至 2026-09 共 45 个月中至少有申报的月数
+MIN_PHEV_SHARE24 = 0.01  # 中国自报 2024 年对该市场出口的插混占比下限（“中国插混确实进入该市场”）
+NUM_CN = {1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "七", 8: "八"}
 
 
 # ------------------------------------------------------------------ 年度表
@@ -78,6 +83,15 @@ def annual_table():
     return df
 
 
+def china_phev_share(year=2024):
+    """中国自报年度出口（与表 5 同一来源）中各目的地的插混占比 PHEV/(BEV+PHEV)，只用数量单位为“辆”的记录。"""
+    a = pd.read_csv(CLEAN / "china_exports_annual.csv", keep_default_na=False, na_values=[""])
+    a = a[a["powertrain"].isin(["BEV", "PHEV"]) & (a["qty_unit"] == 5) & (a["time"] == year)]
+    w = a.pivot_table(index="partner_iso3", columns="powertrain", values="qty", aggfunc="sum").fillna(0.0)
+    den = w["BEV"] + w["PHEV"]
+    return (w["PHEV"] / den).where(den > 0)
+
+
 # ------------------------------------------------------------------ 镜像面板
 def load_mirror():
     m = pd.read_csv(CLEAN / "mirror_imports_from_china.csv", keep_default_na=False, na_values=[""])
@@ -117,14 +131,14 @@ def TEXN(nm):
     return nm.replace("s_EU", "$s_{EU}$").replace("s_NE", "$s_{NE}$").replace("s_ALL", "$s_{ALL}$").replace("−", "$-$")
 
 
-EXTRA_UNTAXED = ["NOR", "JPN", "KOR", "THA", "IDN", "IND"]  # 不对中国汽车加征关税，但原先因插混几乎为 0 或自身政策未纳入
+EXTRA_UNTAXED = ["MYS", "NOR", "KOR", "THA", "IDN", "IND"]  # 不对中国汽车加征关税，但因中国插混几乎不进入（MYS）或自身政策、插混占比很低而未纳入基准对照
 MIRROR_MIN_UNIT_BEV = 3500.0  # 美元，镜像数据纯电单车金额下限
 
 
 def pooled_coefs(tabs, countries, s_eu):
     pool_, _n = pool([tabs[i] for i in countries])
     y = s_eu - share(pool_)
-    res, _i = ts_reg(y, "split", 6)
+    res, _i = ts_reg(y, "split")
     out = {}
     for t in ("D1", "D2"):
         i = res._names.index(t)
@@ -139,7 +153,8 @@ def robust_checks(w, tabs, ne, s_eu, sel):
         rows.append({"设定": name, "D1系数": coefs["D1"][0], "D1标准误": coefs["D1"][1], "D1_p": coefs["D1"][2],
                      "D2系数": coefs["D2"][0], "D2标准误": coefs["D2"][1], "D2_p": coefs["D2"][2], "纳入国家": " ".join(cs)})
 
-    add("基准：非欧洲未征税六国合并", ne, pooled_coefs(tabs, ne, s_eu))
+    NN = NUM_CN[len(ne)]
+    add(f"基准：非欧洲未征税{NN}国合并", ne, pooled_coefs(tabs, ne, s_eu))
     for k in ne:
         cs = [c for c in ne if c != k]
         add(f"剔除 {k}", cs, pooled_coefs(tabs, cs, s_eu))
@@ -152,7 +167,7 @@ def robust_checks(w, tabs, ne, s_eu, sel):
         obs = int((~t.loc[base_m].isna().all(axis=1)).sum())
         (added if obs >= MIN_OBS else skipped).append((iso, obs))
     cs = ne + [i for i, _ in added]
-    add("扩大对照集合（六国 + " + "、".join(i for i, _ in added) + "）", cs, pooled_coefs(tabs, cs, s_eu))
+    add(f"加入插混几乎为零的市场（{NN}国 + " + "、".join(i for i, _ in added) + "）", cs, pooled_coefs(tabs, cs, s_eu))
     pd.DataFrame({"国家": [i for i, _ in added] + [i for i, _ in skipped], "申报月数(共45)": [o for _, o in added] + [o for _, o in skipped],
                   "是否加入": [True] * len(added) + [False] * len(skipped)}).to_csv(TABLES / "ext_pooled_robust_added.csv", index=False, encoding="utf-8-sig")
 
@@ -171,7 +186,7 @@ def robust_checks(w, tabs, ne, s_eu, sel):
     pd.DataFrame(rem).to_csv(TABLES / "ext_mirror_lowprice_removed.csv", index=False, encoding="utf-8-sig")
     wc = m[~low].pivot_table(index=["reporter_iso3", "time"], columns="powertrain", values="qty", aggfunc="sum")
     tabs_c = {iso: unit_table(wc, iso) for iso in ne}
-    add("镜像低单价清洗（纯电单价 < 3500 美元剔除）后的六国合并", ne, pooled_coefs(tabs_c, ne, s_eu))
+    add(f"镜像低单价清洗（纯电单价 < 3500 美元剔除）后的{NN}国合并", ne, pooled_coefs(tabs_c, ne, s_eu))
     df = pd.DataFrame(rows)
     df.to_csv(TABLES / "ext_pooled_robust.csv", index=False, encoding="utf-8-sig")
     return df, pd.DataFrame(rem), skipped
@@ -184,6 +199,7 @@ def main():
     w = load_mirror()
 
     # ---- 国家选择 ----
+    sh24 = china_phev_share(2024)
     base_m = [m for m in MONTHS if "2023-01" <= m <= "2026-09"]
     sel_rows, tabs = [], {}
     for iso in sorted(w.index.get_level_values(0).unique()):
@@ -196,6 +212,8 @@ def main():
                 inc, why = False, f"2024 年月均 BEV+PHEV 不足 {MIN_MEAN24} 辆"
             elif obs < MIN_OBS:
                 inc, why = False, f"申报月份不足（{obs}/45）"
+            elif iso in CANDIDATES_NE and not (sh24.get(iso, np.nan) >= MIN_PHEV_SHARE24):
+                inc, why = False, f"中国插混几乎不进入：中国自报 2024 年插混占比 {sh24.get(iso, np.nan):.4f}，低于 {MIN_PHEV_SHARE24:.0%}"
             else:
                 inc, why = True, "纳入"
         elif iso in POLICY_EXCLUDED:
@@ -204,10 +222,17 @@ def main():
             grp, inc, why = "欧洲未征税", False, "镜像数据不用，改用 HMRC（与主分析一致，已纳入）"
         else:
             grp, inc, why = "不纳入", False, "不在候选名单"
-        sel_rows.append({"进口国": iso, "分组": grp, "2024年月均BEV+PHEV": mean24, "2023-01至2026-09申报月数(共45)": obs, "纳入": inc, "说明": why})
+        sel_rows.append({"进口国": iso, "分组": grp, "2024年月均BEV+PHEV": mean24, "2023-01至2026-09申报月数(共45)": obs,
+                         "中国自报2024年插混占比": float(sh24.get(iso, np.nan)), "纳入": inc, "说明": why})
         tabs[iso] = t
     sel = pd.DataFrame(sel_rows).sort_values("2024年月均BEV+PHEV", ascending=False)
     sel.to_csv(TABLES / "ext_country_selection.csv", index=False, encoding="utf-8-sig")
+    # 各候选国中国自报 2024 年插混占比（2023 年一并列出）
+    sh23 = china_phev_share(2023)
+    cand = CANDIDATES_EUR + CANDIDATES_NE + ["NOR", "JPN", "KOR", "THA", "IDN", "IND", "MEX", "BRA", "TUR", "CAN", "USA", "RUS"]
+    pd.DataFrame({"国家": cand, "中国自报2023年插混占比": [float(sh23.get(i, np.nan)) for i in cand], "中国自报2024年插混占比": [float(sh24.get(i, np.nan)) for i in cand],
+                  "是否不低于1%": [bool(sh24.get(i, np.nan) >= MIN_PHEV_SHARE24) for i in cand]}).to_csv(
+        TABLES / "ext_phev_share24_screen.csv", index=False, encoding="utf-8-sig")
     ne = [r["进口国"] for _, r in sel.iterrows() if r["纳入"] and r["进口国"] in CANDIDATES_NE]
     eur = [r["进口国"] for _, r in sel.iterrows() if r["纳入"] and r["进口国"] in CANDIDATES_EUR]
     print("非欧洲未征税：", ne, " 欧洲未征税（镜像）：", eur, "+ 英国（HMRC）")
@@ -252,7 +277,7 @@ def main():
     rows = []
     for spec in ["split", "merged"]:
         for nm, y in series.items():
-            res, _ = ts_reg(y, spec, 6)
+            res, _ = ts_reg(y, spec)
             rows += tidy(res, "扩展：合并对照", spec, nm)
     pr = pd.DataFrame(rows)
     pr.to_csv(TABLES / "ext_pooled.csv", index=False, encoding="utf-8-sig")

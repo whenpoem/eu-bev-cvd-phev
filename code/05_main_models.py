@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """主模型：M1 中国对欧内部、M2 目的国对照（欧盟 vs 英国）、M3 来源国对照。
-时间序列回归一律 Newey-West（maxlags=6）；M3(b)(c) 为面板，按来源国聚类（仅 7 个聚类，p 值用 t(G-1)）。"""
+时间序列回归的系数为 OLS，标准误一律为保守版 AR(1)（analysis_utils.ts_reg 的默认设定）：
+用 OLS 残差估计一阶自相关 rho，小样本修正 rho + (1+3rho)/T，取 max(.,0)，截断在 0.95 以内，Omega_ts = s^2 rho^|t-s|，t(T-k) 检验；rho 修正后不超过 0 时等于普通标准误。
+M3(b)(c) 为面板，按来源国聚类（仅 7 个聚类，p 值用 t(G-1)）。"""
 import sys
 from pathlib import Path
 
@@ -26,11 +28,11 @@ LAB = {
 SPECS = ["split", "merged"]
 
 
-def ts_block(d, model, outcomes, maxlags=6):
+def ts_block(d, model, outcomes):
     rows = []
     for spec in SPECS:
         for o in outcomes:
-            res, _ = ts_reg(d[o], spec, maxlags)
+            res, _ = ts_reg(d[o], spec)
             rows += tidy(res, model, spec, o)
     return pd.DataFrame(rows)
 
@@ -47,13 +49,13 @@ MAIN_COLS = [("m1_s", "(1) M1\\\\中国对欧盟内部"), ("m3_ds", "(2) M3(a)\\
 
 
 def main_table(d, outcomes, name, caption_cols=None):
-    """主表：列为各模型，行为阶段；系数下方括号内为 Newey-West 标准误。"""
+    """主表：列为各模型，行为阶段；系数下方括号内为保守版 AR(1) 标准误。"""
     rows = []
     for spec in SPECS:
         for k, _ in outcomes:
             if k not in d.columns:
                 continue
-            res, _i = ts_reg(d[k], spec, 6)
+            res, _i = ts_reg(d[k], spec)
             for r in tidy(res, k, spec, k):
                 rows.append(r)
     df = pd.DataFrame(rows).rename(columns={"模型": "列"})
@@ -106,7 +108,7 @@ def main():
     chk = []
     for spec in SPECS:
         full = full_fe_ddd({"EU": b["EU"], "UK": b["UK"]}, "EU", spec)
-        res, _ = ts_reg(d["m2_ddd_PHEV"], spec, 6)
+        res, _ = ts_reg(d["m2_ddd_PHEV"], spec)
         for i, nm in enumerate(res._names):
             if nm == "const":
                 continue

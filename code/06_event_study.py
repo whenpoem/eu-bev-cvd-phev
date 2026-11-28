@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
 """事件研究（主图）：M3(a) 占比差、M2 占比差、M4 三重差分，季度，2021Q1–2026Q3，
 基准为 2023Q1–2023Q3 三个季度（省略这三个季度的虚拟变量，系数相对这三个季度的平均）。
-政策前联合检验（2021Q1–2022Q4，8 个季度）只写入 CSV，图中不标注。
+标准误为保守版 AR(1)（见 analysis_utils.ar1_cov；季度虚拟变量设计下 rho 通常为负，此时等于普通标准误），置信区间用 t(T-k)。
+政策前联合检验（2021Q1–2022Q4，8 个季度）：Wald 统计量除以 8，按 F(8, df) 计算 p 值，只写入 CSV，图中不标注。
 另做 M2 占比差的月度版本（基准 2023-07 至 2023-09）放附录。"""
 import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
 import matplotlib.ticker as mtk
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analysis_utils import (AXIS, INK, MONTHS, NAVY, NAVY_TINT, TABLES, add_phases, bundle, date_axis, derive,  # noqa: E402
-                            load_panels, month_x, new_fig, save_fig, setup_mpl, unit_label, wald_pre)
+                            fit_ts, load_panels, month_x, new_fig, save_fig, setup_mpl, unit_label, wald_pre)
 
 plt = setup_mpl()
 QUARTERS = [str(q) for q in pd.period_range("2021Q1", "2026Q3", freq="Q")]
@@ -29,39 +29,35 @@ PLOT = ["m3_ds", "m2_ds", "m4_ddd"]
 YLAB = {"m3_ds": "(a) 来源国对照：中国减其他来源国（欧盟市场）", "m2_ds": "(b) 目的地对照：欧盟减英国（中国出口）", "m4_ddd": "(c) 三重差分"}
 AXC_TXT = "#52514e"
 
-# 图中置信区间所用的标准误。季度虚拟变量每个只覆盖 3 个月，组内残差之和恒为 0，
-# Newey-West 的得分项被压缩，标准误只有经典标准误的约 1/4–1/3，所以图中默认用经典标准误。
-EVENT_SE = "classical"
+# 图中置信区间所用的标准误：保守版 AR(1)。季度虚拟变量每个只覆盖 3 个月，组内残差之和恒为 0，
+# Newey-West 的得分项被机械压缩（标准误只有普通标准误的约 1/4–1/3），所以不再使用；
+# 保守版 AR(1) 在 rho 修正后不超过 0 时等于普通标准误。
+EVENT_SE = "ar1"
 
 
-def event_reg(y, maxlags=6, cov="HAC"):
+def event_reg(y, se="ar1"):
     y = y.dropna()
     q = pd.PeriodIndex(y.index, freq="M").asfreq("Q").astype(str)
     X = pd.DataFrame({"const": 1.0}, index=y.index)
     for qq in QUARTERS:
         if qq not in BASE_Q and (q == qq).any():
             X[qq] = (q == qq).astype(float)
-    m = sm.OLS(y.values, X.values)
-    if cov == "HAC":
-        res = m.fit(cov_type="HAC", cov_kwds={"maxlags": maxlags, "use_correction": True}, use_t=True)
-    elif cov == "HC1":
-        res = m.fit(cov_type="HC1")
-    else:
-        res = m.fit()
+    res = fit_ts(y.values, X.values, list(X.columns), se=se)
     return res, list(X.columns)
 
 
 def plot_main(d):
     fig, axes = new_fig((6.2, 6.4), nrows=3, ncols=1, sharex=True)
     for n, (ax, k) in enumerate(zip(axes, PLOT)):
-        res, names = event_reg(d[k], cov=EVENT_SE)
+        res, names = event_reg(d[k], se=EVENT_SE)
+        ci = res.conf_int()
         xs, co, lo, hi, base = [], [], [], [], []
         for i, qq in enumerate(QUARTERS):
             if qq in BASE_Q:
                 xs.append(i); co.append(0.0); lo.append(0.0); hi.append(0.0); base.append(True)
             elif qq in names:
                 j = names.index(qq)
-                xs.append(i); co.append(res.params[j]); lo.append(res.params[j] - 1.96 * res.bse[j]); hi.append(res.params[j] + 1.96 * res.bse[j]); base.append(False)
+                xs.append(i); co.append(res.params[j]); lo.append(ci[j, 0]); hi.append(ci[j, 1]); base.append(False)
         xs, co, lo, hi, base = map(np.array, (xs, co, lo, hi, base))
         add_phases(ax, "quarter", labels=(n == 0))
         ax.axhline(0, color=AXIS, lw=0.8, zorder=1)
@@ -83,7 +79,7 @@ def monthly_version(d):
     标准误取 sigma*sqrt(1+1/3)，sigma 来自季度回归残差。"""
     y = d["m2_ds"].dropna()
     base = ["2023-07", "2023-08", "2023-09"]
-    resq, _ = event_reg(y, cov="classical")
+    resq, _ = event_reg(y, se="ols")
     sigma = float(np.sqrt(resq.scale))
     ybase = y.loc[base].mean()
     rows = []
@@ -124,13 +120,15 @@ def main():
     d = derive(bundle(po, pdst, "main", "q"))
     coef_rows, wald_rows = [], []
     for k, (mod, lab) in SERIES.items():
-        for cov in ("HAC", "HC1", "classical"):
-            res, names = event_reg(d[k], cov=cov)
+        for se, se_cn in (("ar1", "保守版AR(1)"), ("ols", "普通")):
+            res, names = event_reg(d[k], se=se)
+            ci = res.conf_int()
             for i, nm in enumerate(names):
-                coef_rows.append({"序列": k, "模型": mod, "标准误类型": cov, "季度": nm, "系数": res.params[i], "标准误": res.bse[i],
-                                  "下限95": res.params[i] - 1.96 * res.bse[i], "上限95": res.params[i] + 1.96 * res.bse[i]})
-            stat, df_, p = wald_pre(res, names, PRE_Q)
-            wald_rows.append({"序列": k, "模型": mod, "说明": lab, "标准误类型": cov, "chi2": stat, "自由度": df_, "p值": p, "样本量": int(res.nobs)})
+                coef_rows.append({"序列": k, "模型": mod, "标准误类型": se_cn, "季度": nm, "系数": res.params[i], "标准误": res.bse[i],
+                                  "下限95": ci[i, 0], "上限95": ci[i, 1], "rho_hat": res.rho_hat, "rho_tilde": res.rho_tilde})
+            w = wald_pre(res, names, PRE_Q)
+            wald_rows.append({"序列": k, "模型": mod, "说明": lab, "标准误类型": se_cn, "Wald": w["wald"], "F": w["F"], "自由度1": w["q"], "自由度2": w["df2"],
+                              "p值": w["p"], "rho_hat": res.rho_hat, "rho_tilde": res.rho_tilde, "样本量": int(res.nobs)})
     pd.DataFrame(coef_rows).to_csv(TABLES / "event_study_quarterly_coefs.csv", index=False, encoding="utf-8-sig")
     wald_all = pd.DataFrame(wald_rows)
     wald_all.to_csv(TABLES / "event_study_pretrend_wald.csv", index=False, encoding="utf-8-sig")
@@ -139,12 +137,12 @@ def main():
     print(wald_all.drop(columns="说明").round(4).to_string(index=False))
     print("月度版本（M2 占比差）政策前联合检验：chi2=%.2f df=%d p=%.4f" % w)
     lines = [r"\begin{tabular}{llcccc}", r"\toprule",
-             r"模型 & 序列 & \multicolumn{2}{c}{Newey-West（maxlags=6）} & \multicolumn{2}{c}{经典标准误} \\",
-             r"\cmidrule(lr){3-4}\cmidrule(lr){5-6}", r" & & $\chi^2$ & $p$ 值 & $\chi^2$ & $p$ 值 \\", r"\midrule"]
+             r"模型 & 序列 & \multicolumn{2}{c}{保守版 AR(1)} & \multicolumn{2}{c}{普通标准误} \\",
+             r"\cmidrule(lr){3-4}\cmidrule(lr){5-6}", r" & & $F(8,\,\mathrm{df})$ & $p$ 值 & $F(8,\,\mathrm{df})$ & $p$ 值 \\", r"\midrule"]
     for k, (mod, lab) in SERIES.items():
-        a = wald_all[(wald_all["序列"] == k) & (wald_all["标准误类型"] == "HAC")].iloc[0]
-        c = wald_all[(wald_all["序列"] == k) & (wald_all["标准误类型"] == "classical")].iloc[0]
-        lines.append(f"{mod} & {lab} & {a['chi2']:.1f} & {a['p值']:.3f} & {c['chi2']:.1f} & {c['p值']:.3f} \\\\")
+        a = wald_all[(wald_all["序列"] == k) & (wald_all["标准误类型"] == "保守版AR(1)")].iloc[0]
+        c = wald_all[(wald_all["序列"] == k) & (wald_all["标准误类型"] == "普通")].iloc[0]
+        lines.append(f"{mod} & {lab} & {a['F']:.2f} & {a['p值']:.3f} & {c['F']:.2f} & {c['p值']:.3f} \\\\")
     lines += [r"\bottomrule", r"\end{tabular}"]
     (TABLES / "event_study_pretrend_wald.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
