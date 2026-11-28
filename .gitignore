@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+
+# LaTeX 编译中间文件
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.xdv
+
+# Stata 运行日志含本机许可信息
+output/stata/*.log
+
+# 署名与编译出的报告 PDF 不上传
+report/authors.tex
+report/*.pdf

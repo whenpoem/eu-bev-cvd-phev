@@ -1,0 +1,74 @@
+% 报告版式：xelatex 编译，字体取自 Windows 系统字体与 TeX Live 自带的 TeX Gyre 字体
+\setCJKmainfont{simsun.ttc}[Path=C:/Windows/Fonts/, BoldFont=simhei.ttf, ItalicFont=simkai.ttf]
+\setCJKsansfont{simhei.ttf}[Path=C:/Windows/Fonts/, BoldFont=simhei.ttf]
+\setCJKmonofont{msyh.ttc}[Path=C:/Windows/Fonts/, BoldFont=msyhbd.ttc, Scale=0.94]
+\setCJKfamilyfont{kai}{simkai.ttf}[Path=C:/Windows/Fonts/]
+\setCJKfamilyfont{hei}{simhei.ttf}[Path=C:/Windows/Fonts/, BoldFont=simhei.ttf]
+\newcommand{\kai}{\CJKfamily{kai}}
+\newcommand{\hei}{\CJKfamily{hei}}
+
+\usepackage{amsmath,amssymb}
+\usepackage{mathtools}
+\usepackage{unicode-math}
+\setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setmonofont{consola.ttf}[Path=C:/Windows/Fonts/, BoldFont=consolab.ttf, ItalicFont=consolai.ttf, BoldItalicFont=consolaz.ttf, Scale=MatchLowercase]
+\setmathfont{texgyretermes-math.otf}
+
+\usepackage[a4paper,left=2.6cm,right=2.6cm,top=2.7cm,bottom=2.6cm,headheight=14pt,headsep=0.7cm,footskip=1.1cm]{geometry}
+\linespread{1.3}
+\setlength{\parskip}{0pt plus 1pt}
+\usepackage{xcolor}
+\definecolor{linkblue}{HTML}{1F3A68}
+\usepackage{graphicx}
+\graphicspath{{../output/figures/}}
+\usepackage{booktabs}
+\usepackage{makecell}
+\usepackage{array}
+\usepackage{threeparttable}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{multicol}
+\usepackage{needspace}
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=2em}
+\usepackage[font=small,labelsep=quad,skip=4pt]{caption}
+\captionsetup[table]{position=top}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=linkblue,urlcolor=linkblue,citecolor=linkblue]{hyperref}
+\usepackage{footmisc}
+\renewcommand{\thefootnote}{\arabic{footnote}}
+
+\ctexset{
+  section={format=\Large\bfseries\hei\raggedright, beforeskip=1.6em plus .3em minus .2em, afterskip=1.0em plus .2em},
+  subsection={format=\large\bfseries\hei\raggedright, beforeskip=1.2em plus .3em minus .1em, afterskip=0.6em plus .1em},
+  subsubsection={format=\normalsize\bfseries\hei\raggedright, beforeskip=0.9em plus .2em, afterskip=0.4em},
+  appendix={name={附录\space}, number=\Alph{section}},
+  figurename=图, tablename=表,
+}
+\setcounter{tocdepth}{2}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize 计量经济学期末研究报告\enspace\textperiodcentered\enspace 第 6 组}
+\fancyhead[R]{\footnotesize 欧盟纯电反补贴税与中国对欧插混出口}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% 表格与图下方的注释：两端对齐，不缩进
+\newcommand{\tabnote}[1]{\par\vspace{3pt}\begin{minipage}{\linewidth}\footnotesize\linespread{1.18}\selectfont #1\end{minipage}}
+% 浮动体排版优化：减少留白与多余的独立浮动页
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.84}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{5}
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\renewcommand{\arraystretch}{1.12}
+\newcommand{\pp}{个百分点}

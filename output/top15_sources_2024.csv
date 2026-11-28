@@ -1,0 +1,16 @@
+partner,label,BEV,HEV,PHEV,total
+CN,China,439419.0,63830.0,42587.0,545836.0
+JP,Japan,47685.0,264147.0,41027.0,352859.0
+GB,United Kingdom,44416.0,149894.0,26064.0,220374.0
+KR,"Korea, Republic of (South Korea)",66099.0,101850.0,22142.0,190091.0
+TR,Türkiye,3903.0,164272.0,20215.0,188390.0
+MA,Morocco,27387.0,26806.0,6.0,54199.0
+US,United States (incl. Navassa Island (part of 'UM') from 1995 -> 2000),18856.0,4902.0,28671.0,52429.0
+MX,Mexico,8040.0,7065.0,15520.0,30625.0
+ZA,South Africa (incl. Namibia 'NA' -> 1989),2.0,45.0,3267.0,3314.0
+VN,Viet Nam (incl. North Viet Nam 'VD' from 1977),580.0,0.0,0.0,580.0
+TW,Taiwan,412.0,0.0,1.0,413.0
+CH,Switzerland (incl. Liechtenstein 'LI' -> 1994),194.0,24.0,31.0,249.0
+NO,Norway (incl. Svalbard and Jan Mayen 'SJ' -> 1994 and again from 1997),236.0,0.0,2.0,238.0
+HK,Hong Kong,203.0,0.0,0.0,203.0
+XS,Serbia,161.0,14.0,0.0,175.0
