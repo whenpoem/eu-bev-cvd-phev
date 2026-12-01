@@ -7,7 +7,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCRIPTS = ["03_build_panel.py", "04_descriptives.py", "05_main_models.py", "06_event_study.py",
-           "07_robustness.py", "08_magnitude.py", "10_extension_destinations.py", "09_results_summary.py"]  # 09 汇总需要读取 10 的结果
+           "07_robustness.py", "08_magnitude.py", "10_extension_destinations.py", "11_brand_registrations.py",
+           "09_results_summary.py"]  # 09 汇总需要读取 10 的结果
 
 if __name__ == "__main__":
     env = {**os.environ, "PYTHONUTF8": "1"}

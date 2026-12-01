@@ -1,0 +1,158 @@
+brand,group,chinese_tier,note
+Abarth,Stellantis,0,
+Acura,Honda,0,
+Aiways,Aiways,1,Chinese brand
+Alfa Romeo,Stellantis,0,
+Allied Vehicles,Allied Vehicles,0,
+Alpina,BMW Group,0,
+Alpine,Renault Group,0,
+Aston Martin,Aston Martin Lagonda,0,
+Audi,Volkswagen Group,0,
+BAIC,BAIC,1,Chinese brand
+BAW,BAW,1,Chinese brand
+BMW,BMW Group,0,
+BYD,BYD,1,Chinese brand
+Baojun,SAIC-GM-Wuling,1,Chinese brand
+Bentley,Volkswagen Group,0,
+Bestune,FAW,1,Chinese brand
+Bugatti,Bugatti,0,
+CFMoto,CFMoto,1,Chinese brand
+Cadillac,General Motors,0,
+Can-Am,Can-Am,0,
+Caterham,Caterham,0,
+Changan,Changan,1,Chinese brand
+Chery,Chery,1,Chinese brand
+Chevrolet,General Motors,0,
+Chrysler,Chrysler,0,
+Citroën,Stellantis,0,
+Cupra,Volkswagen Group,0,
+DAF,DAF,0,
+DR,DR Automobiles,1,Italian company selling rebadged Chery/JAC cars; counted as Chinese-developed
+DS,Stellantis,0,
+Dacia,Renault Group,0,
+Deepal,Changan,1,Chinese brand (Changan)
+Denza,BYD,1,Chinese brand (BYD)
+Dodge,Stellantis,0,
+Dongfeng,Dongfeng,1,Chinese brand
+Donkervoort,Donkervoort,0,
+EMC,EMC,0,"Small importer brand; origin of its cars not yet verified, so not counted as Chinese (effect on shares < 0.1 pp)"
+Ebro,Ebro Factory,1,Spanish company selling rebadged Chery cars; counted as Chinese-developed
+Elaris,Elaris,1,German importer selling rebadged Chinese EVs; counted as Chinese-developed
+Evo,DR Automobiles,1,Chinese brand
+Ferrari,Ferrari,0,
+Fiat,Stellantis,0,
+Firefly,Nio,1,Chinese brand (Nio)
+Fisker,Fisker,0,
+Ford,Ford,0,
+Forthing,Dongfeng,1,Chinese brand (Dongfeng)
+GAC,GAC,1,Chinese brand
+GMC,GMC,0,
+GWM,Great Wall Motor,1,Chinese brand (Ora/Wey/Haval/Tank counted together)
+Garia,Garia,0,
+Geely,Geely Holding,1,Chinese brand
+Genesis,Hyundai Motor Group,0,
+HDK,HDK,1,Chinese brand
+Harley-Davidson,Harley-Davidson,0,
+HiPhi,Human Horizons,1,Chinese brand
+Hisun,Hisun,1,Chinese brand
+Honda,Honda,0,
+Hongqi,FAW,1,Chinese brand
+Hyundai,Hyundai Motor Group,0,
+ICH-X,ICH-X,0,"Small importer brand; origin of its cars not yet verified, so not counted as Chinese (effect on shares < 0.1 pp)"
+Ineos,Ineos,0,
+Infiniti,Nissan,0,
+Isuzu,Isuzu,0,
+Iveco,Iveco,0,
+JAC,JAC,1,Chinese brand
+Jaecoo,Chery,1,Chinese brand (Chery)
+Jaguar,JLR,0,
+Jeep,Stellantis,0,
+Jetour,Chery,1,Chinese brand
+Jetta,Jetta,0,
+Joyear,Dongfeng,1,Chinese brand
+KGM,KG Mobility,0,
+KTM,KTM,0,
+Kandi,Kandi,1,Chinese brand
+Kia,Hyundai Motor Group,0,
+Koenigsegg,Koenigsegg,0,
+LEVC,Geely Holding,2,Geely-owned London taxi maker
+Lada,AvtoVAZ,0,
+Lamborghini,Volkswagen Group,0,
+Lancia,Stellantis,0,
+Land Rover,JLR,0,
+Leapmotor,Leapmotor,1,Chinese brand; sold in Europe via the Stellantis-majority Leapmotor International JV
+Lexus,Toyota,0,
+Li Auto,Li Auto,1,Chinese brand
+Lincoln,Lincoln,0,
+Livan,Geely Holding,1,Chinese brand
+Lotus,Geely Holding,2,Geely-controlled since 2017
+Lucid,Lucid,0,
+Luxeed,Chery,1,Chinese brand
+Lvtong,Lvtong,1,Chinese brand
+Lynk & Co,Geely Holding,1,Chinese brand (Geely/Zeekr)
+MAN,MAN,0,
+MG,SAIC,1,Chinese brand (SAIC)
+Mahindra,Mahindra,0,
+Maserati,Stellantis,0,
+Maxus,SAIC,1,Chinese brand (SAIC)
+Mazda,Mazda,0,
+McLaren,McLaren,0,
+Mercedes-Benz,Mercedes-Benz Group,0,
+Mhero,Dongfeng,1,Chinese brand
+Microlino,Micro Mobility Systems,0,
+Mini,BMW Group,0,
+Mitsubishi,Mitsubishi,0,
+Mobilize,Renault Group,0,
+Moke,Moke,0,
+Morgan,Morgan,0,
+Motorhome builders,Motorhome builders,0,Motorhome and campervan body builders that some registries count as passenger cars (M1); grouped so they do not crowd brand tables
+Navor,Navor,0,
+Neta,Hozon,1,Chinese brand
+Nilsson,Nilsson,0,
+Nio,Nio,1,Chinese brand
+Nissan,Nissan,0,
+Omoda,Chery,1,Chinese brand (Chery)
+Omoda/Jaecoo,Chery,1,Chery brands reported together by some registries
+Opel,Stellantis,0,Vauxhall in the UK
+Other,Other,0,Brands the source does not itemise; counted as non-Chinese so Chinese shares are lower bounds
+Peugeot,Stellantis,0,
+Polaris,Polaris,0,
+Polestar,Geely Holding,2,Geely-controlled; Swedish-headquartered
+Porsche,Volkswagen Group,0,
+Praga,Praga,0,
+Puch,Puch,0,
+RAM,RAM,0,
+Renault,Renault Group,0,
+Renault Trucks,Renault Trucks,0,
+Rimac,Rimac,0,
+Rolls-Royce,BMW Group,0,
+SWM,SWM,1,Chinese brand
+Scania,Scania,0,
+Seat,Volkswagen Group,0,
+Seat/Cupra,Volkswagen Group,0,auto-schweiz reports Seat and Cupra together
+Secma,Secma,0,
+Seres,Seres,1,Chinese brand
+Shineray,Shineray,1,Chinese brand
+Skoda,Volkswagen Group,0,
+Skywell,Skywell,1,Chinese brand
+Skyworth,Skyworth,1,Chinese brand
+Sportequipe,Sportequipe,1,"Italian brand selling rebadged Chinese-built cars; counted as Chinese-developed, like DR and Ebro"
+Subaru,Subaru,0,
+Suzuki,Suzuki,0,
+Tesla,Tesla,0,
+Tiger,Tiger,0,"Small importer brand; origin of its cars not yet verified, so not counted as Chinese (effect on shares < 0.1 pp)"
+Today Sunshine,Today Sunshine,1,Chinese brand
+Togg,Togg,0,
+Toyota,Toyota,0,
+Tripod,Tripod,0,
+VinFast,VinFast,0,
+Volkswagen,Volkswagen Group,0,
+Volvo,Geely Holding,2,Geely-controlled since 2010; Swedish-headquartered
+Voyah,Dongfeng,1,Chinese brand (Dongfeng)
+XPeng,XPeng,1,Chinese brand
+Xiaomi,Xiaomi,1,Chinese brand
+Yudo,Yudo,1,Chinese brand
+Yunlong,Yunlong,1,Chinese brand
+Zeekr,Geely Holding,1,Chinese brand (Geely)
+Zhidou,Zhidou,1,Chinese brand
+smart,smart Automobile (Mercedes-Benz/Geely JV),2,50/50 Mercedes-Benz/Geely joint venture since 2020; cars built in China
